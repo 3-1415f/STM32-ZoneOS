@@ -167,7 +167,7 @@ void DebugMon_Handler(void)
 /**
   * @brief This function handles Pendable request for system service.
   */
-__WEAK void PendSV_Handler(void)
+void PendSV_Handler(void)
 {
   /* USER CODE BEGIN PendSV_IRQn 0 */
 
@@ -180,7 +180,7 @@ __WEAK void PendSV_Handler(void)
 /**
   * @brief This function handles System tick timer.
   */
-__WEAK void SysTick_Handler(void)
+void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
 
