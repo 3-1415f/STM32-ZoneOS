@@ -57,10 +57,10 @@ typedef struct task_tcb {
 
 /* USER CODE BEGIN PV */
 
-task_tcb_t *current_task = 0; 
-
 uint32_t task_sysui_stack[TASK_STACK_SIZE];
 task_tcb_t task_sysui_tcb;
+
+task_tcb_t *current_task = &task_sysui_tcb; 
 
 uint32_t task_pool_stack[MAX_TASKS][TASK_STACK_SIZE];
 task_tcb_t task_pool_tcb[MAX_TASKS];
@@ -96,7 +96,7 @@ void Key_Read(void)
   key_state = key_new;
 }
 
-inline void next_task()
+static inline void next_task()
 {
   SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
@@ -104,20 +104,32 @@ inline void next_task()
 void task_sysui(void)
 {
   while (1) {
-    Key_Read();
     OLED_Refresh();
     OLED_Clear();
-    OLED_DrawInt(2, 22, TIME_SLICE - task_sysui_tcb.time_slice);
+    OLED_DrawInt(2, 2, TIME_SLICE - task_sysui_tcb.time_slice);
+    Key_Read();
     next_task();
   }
 }
 
 static uint16_t x;
-void task2(void)
+void task1(void)
 {
   while (1) {
     x++;
-    OLED_DrawInt(2, 32, x);
+    OLED_DrawInt(2, 12, x);
+    next_task();
+  }
+}
+
+void task2(void)
+{
+  while (1) {
+    OLED_DrawInt(2, 22, key_state);
+    for (uint8_t i = 0; i < 4; i++)
+    for (uint8_t j = 0; j < 4; j++)
+    if (key_state & (1 << (i * 4 + j)))
+    OLED_FillRect(2+i*4, 32+j*4, 4+i*4, 34+j*4);
     next_task();
   }
 }
@@ -125,20 +137,11 @@ void task2(void)
 void task3(void)
 {
   while (1) {
-    OLED_DrawInt(2, 42, key_state);
-    next_task();
-  }
-}
-
-void task4(void)
-{
-  while (1) {
     LL_GPIO_TogglePin(ERROR_STATE_GPIO_Port, ERROR_STATE_Pin);
     // for (volatile uint32_t t = 0; t < 1000; t++);
     next_task();
   }
 }
-
 
 void task_stack_init(task_tcb_t *tcb, void (*func)(void), uint32_t *stack)
 {
@@ -164,29 +167,24 @@ void task_stack_init(task_tcb_t *tcb, void (*func)(void), uint32_t *stack)
 task_tcb_t *new_task(void (*func)(void))
 {
   uint8_t idx = 0;
-  for (; idx < MAX_TASKS; idx++) {
+  for (;;idx++) {
+    if (idx == MAX_TASKS) return 0;
     if ((task_pool_used & (1 << idx)) == 0) {
       task_pool_used |= 1 << idx;
       break;
     }
   }
-  if (idx == MAX_TASKS) return 0;
 
   task_tcb_t *tcb = &task_pool_tcb[idx];
   uint32_t *stack = task_pool_stack[idx];
 
   task_stack_init(tcb, func, stack);
 
-  if (current_task != 0) {
-    task_tcb_t *tail = current_task;
-    while (tail->next != current_task) {
-      tail = tail->next;
-    }
-    tail->next = tcb;
-    tcb->next = current_task;
-  } else {
-    tcb->next = tcb;
-  }
+  task_tcb_t *tail = &task_sysui_tcb;
+  while (tail->next != &task_sysui_tcb)
+    tail = tail->next;
+  tcb->next = &task_sysui_tcb;
+  tail->next = tcb;
 
   return tcb;
 }
@@ -199,8 +197,6 @@ void task_switch(void)
 
 void start_scheduler(void)
 {
-  current_task = &task_sysui_tcb;
-
   __set_PSP((uint32_t)(current_task->sp));
 
   __enable_irq();
@@ -216,11 +212,8 @@ void start_scheduler(void)
 
 void SysTick_Handler(void)
 {
-  if (current_task != 0) {
-    if (--current_task->time_slice == 0) {
-      SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
-    }
-  }
+  if (--current_task->time_slice == 0)
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
 /* USER CODE END 0 */
@@ -272,6 +265,11 @@ int main(void)
   NVIC_SetPriority(PendSV_IRQn, 0xFF);
 
   task_stack_init(&task_sysui_tcb, task_sysui, task_sysui_stack);
+  task_sysui_tcb.next = &task_sysui_tcb;
+
+  new_task(task1);
+  new_task(task2);
+  new_task(task3);
 
   OLED_Init();
 
