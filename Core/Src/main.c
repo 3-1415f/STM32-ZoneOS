@@ -24,27 +24,20 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "oled.h"
+#include "mem.h"
+#include "sys.h"
+#include "window.h"
+#include <string.h>
 
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-typedef struct task_tcb {
-  uint32_t *sp;             // 任务栈指针
-  // uint32_t time_slice;      // 剩余时间片
-  void (*task_func)(void);  // 任务函数指针
-  struct task_tcb *next;    // 下一个任务指针
-} task_tcb_t;
-
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
-#define TASK_STACK_SIZE 128 // 任务栈大小/字
-#define TIME_SLICE      50  // 轮转时间片/ms
-#define MAX_TASKS       8   // 最大任务数
 
 /* USER CODE END PD */
 
@@ -57,14 +50,6 @@ typedef struct task_tcb {
 
 /* USER CODE BEGIN PV */
 
-task_tcb_t task_pool_tcb[MAX_TASKS];
-uint32_t task_pool_stack[MAX_TASKS][TASK_STACK_SIZE];
-// uint32_t task_pool_used = 0;
-
-task_tcb_t *current_task = task_pool_tcb; 
-
-uint16_t key_state = 0;
-
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -75,103 +60,6 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
-void Key_Read(void)
-{
-  const static uint32_t key_map_r[4] = {KEY_R1_Pin, KEY_R2_Pin, KEY_R3_Pin, KEY_R4_Pin};
-  const uint32_t all_rows = KEY_R1_Pin | KEY_R2_Pin | KEY_R3_Pin | KEY_R4_Pin;
-  const uint32_t all_cols = KEY_C1_Pin | KEY_C2_Pin | KEY_C3_Pin | KEY_C4_Pin;
-
-  uint16_t key_new = 0;
-  for (uint8_t r = 0; r < 4; r++) {
-    LL_GPIO_ResetOutputPin(KEY_R1_GPIO_Port, all_rows);
-    LL_GPIO_SetOutputPin(KEY_R1_GPIO_Port, all_rows & ~key_map_r[r]);
-    for (volatile uint32_t t = 0; t < 100; t++);
-    key_new |= ((~(KEY_C1_GPIO_Port->IDR) & (all_cols >> GPIO_PIN_MASK_POS)) >> 4 << (r << 2));
-  }
-  LL_GPIO_ResetOutputPin(KEY_R1_GPIO_Port, all_rows);
-  key_state = key_new;
-}
-
-static inline void next_task()
-{
-  SysTick->VAL = SysTick->LOAD;
-  SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
-}
-
-void task_exit(void)
-{
-  task_tcb_t *prev = task_pool_tcb;
-  while (prev->next != current_task)
-    prev = prev->next;
-
-  prev->next = current_task->next;
-
-  SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
-
-  while (1);
-}
-
-void task_stack_init(task_tcb_t *tcb, void (*func)(void), uint32_t *stack)
-{
-  stack[TASK_STACK_SIZE - 1] = 0x01000000;          // xPSR
-  stack[TASK_STACK_SIZE - 2] = (uint32_t)func;      // PC
-  stack[TASK_STACK_SIZE - 3] = (uint32_t)task_exit; // LR
-  stack[TASK_STACK_SIZE - 4] = 0; // R12
-  stack[TASK_STACK_SIZE - 5] = 0; // R3
-  stack[TASK_STACK_SIZE - 6] = 0; // R2
-  stack[TASK_STACK_SIZE - 7] = 0; // R1
-  stack[TASK_STACK_SIZE - 8] = 0; // R0
-
-  // R11, R10, R9, R8, R7, R6, R5, R4
-  for(int i = TASK_STACK_SIZE - 9; i >= TASK_STACK_SIZE - 16; i--) {
-    stack[i] = 0;
-  }
-
-  tcb->sp = stack + TASK_STACK_SIZE - 16;
-  tcb->task_func = func;
-  // tcb->time_slice = TIME_SLICE;
-}
-
-task_tcb_t *new_task(void (*func)(void))
-{
-  task_tcb_t *tcb = task_pool_tcb;
-  uint8_t idx = 0;
-  while (tcb->next == task_pool_tcb + ++idx)
-    tcb = tcb->next;
-
-  if (idx >= MAX_TASKS) return 0;
-
-  task_stack_init(tcb + 1, func, task_pool_stack[idx]);
-
-  (tcb + 1)->next = tcb->next;
-  tcb->next = tcb + 1;
-
-  return tcb;
-}
-
-void task_switch(void)
-{
-  // current_task->time_slice = TIME_SLICE;
-  current_task = current_task->next;
-}
-
-void SysTick_Handler(void)
-{
-  // if (--current_task->time_slice == 0)
-  SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
-}
-
-void system_task(void)
-{
-  while (1) {
-    OLED_Refresh();
-    OLED_Clear();
-    OLED_DrawInt(2, 2, (SysTick->LOAD - SysTick->VAL) / (SystemCoreClock / 1000));
-    Key_Read();
-    next_task();
-  }
-}
 
 static uint16_t x;
 void task1(void)
@@ -185,18 +73,17 @@ void task1(void)
   }
 }
 
-static uint16_t last_key_state = 0;
+// static uint16_t last_key_state = 0;
 void task2(void)
 {
   while (1) {
-    OLED_DrawInt(2, 22, key_state);
     for (uint8_t i = 0; i < 4; i++)
     for (uint8_t j = 0; j < 4; j++)
     if (key_state & (1 << (i * 4 + j)))
     OLED_FillRect(2+i*4, 32+j*4, 4+i*4, 34+j*4);
-    if (last_key_state & ~key_state & 8)
-    new_task(task1);
-    last_key_state = key_state;
+    // if (last_key_state & ~key_state & 8)
+    // new_task(task1);
+    // last_key_state = key_state;
     next_task();
   }
 }
@@ -208,24 +95,6 @@ void task3(void)
     next_task();
   }
 }
-
-void start_scheduler(void)
-{
-  __set_PSP((uint32_t)(task_pool_tcb->sp));
-
-  SysTick_Config(SystemCoreClock / 1000 * TIME_SLICE);
-
-  __enable_irq();
-
-  __set_CONTROL(0x02);
-
-  __ISB();
-
-  system_task();
-
-  while (1);
-}
-
 
 /* USER CODE END 0 */
 

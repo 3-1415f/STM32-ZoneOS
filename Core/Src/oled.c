@@ -14,80 +14,70 @@ static void I2C_Start(I2C_TypeDef *I2Cx, uint8_t DevAddr)
   LL_I2C_ClearFlag_ADDR(I2Cx);
 }
 
-inline static void I2C_Send(I2C_TypeDef *I2Cx, uint8_t data) {
-  while (!LL_I2C_IsActiveFlag_TXE(I2Cx));
-  LL_I2C_TransmitData8(I2Cx, data);
-}
-
-inline static void I2C_End(I2C_TypeDef *I2Cx) {
-  while (!LL_I2C_IsActiveFlag_BTF(I2Cx));
-  LL_I2C_GenerateStopCondition(I2Cx);
-}
-
-void OLED_Cmd(uint8_t data)
-{
-  I2C_Start(I2C1, OLED_I2C_ADDR);
-
-  I2C_Send(I2C1, 0x00);
-  I2C_Send(I2C1, data);
-
-  I2C_End(I2C1);
-}
-
 void OLED_Init()
 {
   LL_mDelay(100);
 
-  OLED_Cmd(0xAE); //turn off oled panel
-  OLED_Cmd(0x00); //set low column address
-  OLED_Cmd(0x10); //set high column address
-  OLED_Cmd(0x40); //set start line address  Set Mapping RAM Display Start Line (0x00~0x3F)
-  OLED_Cmd(0x81); //set contrast control register
-  OLED_Cmd(0xCF); //set SEG Output Current Brightness
-  OLED_Cmd(0xA1); //Set SEG/Column Mapping
-  OLED_Cmd(0xC8); //Set COM/Row Scan Direction
-  OLED_Cmd(0xA6); //set normal display
-  OLED_Cmd(0xA8); //set multiplex ratio(1 to 64)
-  OLED_Cmd(0x3F); //1/64 duty
-  OLED_Cmd(0xD3); //set display offset  Shift Mapping RAM Counter (0x00~0x3F)
-  OLED_Cmd(0x00); //not offset
-  OLED_Cmd(0xD5); //set display clock divide ratio/oscillator frequency
-  OLED_Cmd(0x80); //set divide ratio, Set Clock as 100 Frames/Sec
-  OLED_Cmd(0xD9); //set pre-charge period
-  OLED_Cmd(0xF1); //Set Pre-Charge as 15 Clocks & Discharge as 1 Clock
-  OLED_Cmd(0xDA); //set com pins hardware configuration
-  OLED_Cmd(0x12);
-  OLED_Cmd(0xDB); //set vcomh
-  OLED_Cmd(0x40); //Set VCOM Deselect Level
-  OLED_Cmd(0x20); //Set Page Addressing Mode (0x00/0x01/0x02)
-  OLED_Cmd(0x00);
-  OLED_Cmd(0x8D); //set Charge Pump enable/disable
-  OLED_Cmd(0x14); //set(0x10) disable
-  OLED_Cmd(0xA4); //Disable Entire Display On (0xa4/0xa5)
-  OLED_Cmd(0xA6); //Disable Inverse Display On (0xa6/a7)
-  OLED_Cmd(0xAF);
+  uint8_t cmd[] = {
+    0xAE, //turn off oled panel
+    0x00, //set low column address
+    0x10, //set high column address
+    0x40, //set start line address  Set Mapping RAM Display Start Line (0x00~0x3F)
+    0x81, //set contrast control register
+    0xCF, //set SEG Output Current Brightness
+    0xA1, //Set SEG/Column Mapping
+    0xC8, //Set COM/Row Scan Direction
+    0xA6, //set normal display
+    0xA8, //set multiplex ratio(1 to 64)
+    0x3F, //1/64 duty
+    0xD3, //set display offset  Shift Mapping RAM Counter (0x00~0x3F)
+    0x00, //not offset
+    0xD5, //set display clock divide ratio/oscillator frequency
+    0x80, //set divide ratio, Set Clock as 100 Frames/Sec
+    0xD9, //set pre-charge period
+    0xF1, //Set Pre-Charge as 15 Clocks & Discharge as 1 Clock
+    0xDA, //set com pins hardware configuration
+    0x12,
+    0xDB, //set vcomh
+    0x40, //Set VCOM Deselect Level
+    0x20, //Set Page Addressing Mode (0x00/0x01/0x02)
+    0x00,
+    0x8D, //set Charge Pump enable/disable
+    0x14, //set(0x10) disable
+    0xA4, //Disable Entire Display On (0xa4/0xa5)
+    0xA6, //Disable Inverse Display On (0xa6/a7)
+    0xAF,
 
-  OLED_Clear();
-  OLED_Refresh();
+    0x21,
+    0x00,
+    0x7F,
+    0x22,
+    0x00,
+    0x07,
+  };
+
+  I2C_Start(I2C1, OLED_I2C_ADDR);
+  I2C_Send(I2C1, 0x80);
+  for (uint8_t c = 0; c < sizeof(cmd); c++)
+    I2C_Send(I2C1, cmd[c]);
+  I2C_End(I2C1);
 }
 
 void OLED_Refresh(void)
 {
-  OLED_Cmd(0x21); OLED_Cmd(0x00); OLED_Cmd(0x7F);  /* Column 0-127 */
-  OLED_Cmd(0x22); OLED_Cmd(0x00); OLED_Cmd(0x07);  /* Page   0-7   */
-
   const uint8_t *end = (uint8_t *)oled_buf + OLED_W * OLED_PAGES;
 
   I2C_Start(I2C1, OLED_I2C_ADDR);
   I2C_Send(I2C1, 0x40);
-
   for (uint8_t *p = (uint8_t *)oled_buf; p < end; ++p)
     I2C_Send(I2C1, *p);
-
   I2C_End(I2C1);
 }
 
-void OLED_Clear(void) { memset(oled_buf, 0, sizeof(oled_buf)); }
+void OLED_Clear(void)
+{
+  memset(oled_buf, 0, sizeof(oled_buf));
+}
 
 /*
 void OLED_SetPixel(uint8_t x, uint8_t y, uint8_t color)
@@ -159,29 +149,34 @@ void OLED_DrawHLine(uint8_t y, uint8_t x1, uint8_t x2)
 {
   if (y >= OLED_H) return;
   if (x1 > x2) { uint8_t t = x1; x1 = x2; x2 = t; }
+  if (x1 >= OLED_W) return;
+  if (x2 >= OLED_W) x2 = OLED_W - 1;
 
   uint8_t *p = oled_buf[y >> 3];
   uint8_t b = 1 << (y & 7);
   for (uint8_t x = x1; x <= x2; x++)
-    p[x] |= b;
+    p[x] ^= b;
 }
 
 void OLED_DrawVLine(uint8_t x, uint8_t y1, uint8_t y2)
 {
   if (x >= OLED_W) return;
   if (y1 > y2) { uint8_t t = y1; y1 = y2; y2 = t; }
+  if (y1 >= OLED_H) return;
+  if (y2 >= OLED_H) y2 = OLED_H - 1;
 
   uint8_t p1 = y1 >> 3;
   uint8_t p2 = y2 >> 3;
   uint8_t b1 = 0xFF << (y1 & 7);
   uint8_t b2 = 0xFF >> (7 ^ (y2 & 7));
-  if (p1 == p2) {
-    oled_buf[p1][x] |= b1 & b2;
-  } else {
-    oled_buf[p1][x] |= b1;
-    oled_buf[p2][x] |= b2;
+  if (p1 == p2)
+    oled_buf[p1][x] ^= b1 & b2;
+  else
+  {
+    oled_buf[p1][x] ^= b1;
+    oled_buf[p2][x] ^= b2;
     for (uint8_t p = p1 + 1; p < p2; p++)
-      oled_buf[p][x] = 0xFF;
+      oled_buf[p][x] ^= 0xFF;
   }
 }
 
