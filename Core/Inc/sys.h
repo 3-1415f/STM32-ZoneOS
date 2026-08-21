@@ -32,10 +32,10 @@ void SysTick_Handler(void);
 void system_task(void);
 void start_scheduler(void);
 
-extern uint16_t key_state;
+extern volatile uint16_t key_state;
 extern uint32_t task_pool_stack[MAX_TASKS][TASK_STACK_SIZE];
 extern task_tcb_t task_pool_tcb[MAX_TASKS];
 extern task_tcb_t *current_task;
-extern uint8_t cursor_x, cursor_y;
+extern uint16_t cursor_x, cursor_y;
 
 #endif

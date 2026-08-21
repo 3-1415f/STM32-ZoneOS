@@ -3,8 +3,8 @@
 task_tcb_t task_pool_tcb[MAX_TASKS];
 uint32_t task_pool_stack[MAX_TASKS][TASK_STACK_SIZE];
 task_tcb_t *current_task = task_pool_tcb;
-uint16_t key_state = 0;
-uint8_t cursor_x = OLED_W / 2,  cursor_y = OLED_H / 2;
+volatile uint16_t key_state = 0;
+uint16_t cursor_x = OLED_W / 2,  cursor_y = OLED_H / 2;
 
 void Key_Read(void)
 {
@@ -86,17 +86,23 @@ void SysTick_Handler(void)
   SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
+const uint8_t cursor[][5] = {
+  {0x04, 0x04, 0x1F, 0x04, 0x04}
+};
+
 void system_task(void)
 {
   while (1) {
-    if (cursor_x == 0)
-    OLED_DrawHLine(cursor_y, 0, 1);
-    else
-    OLED_DrawHLine(cursor_y, cursor_x - 1, cursor_x + 1);
-    if (cursor_y == 0)
-    OLED_DrawVLine(cursor_x, 0, 1);
-    else
-    OLED_DrawVLine(cursor_x, cursor_y - 1, cursor_y + 1);
+    int8_t x = cursor_x - screen_x - 2;
+    int8_t y = cursor_y - screen_y - 2;
+    for (uint8_t i = MAX(0, -x); i < MIN(5, OLED_W - x); i++)
+    {
+      uint8_t row = cursor[0][i];
+      if (y >= 0)
+        oled_buf[y >> 3][x + i] ^=  row << (y & 7);
+      if ((y & 7) > 3 && y <= OLED_H - 5)
+        oled_buf[(y >> 3) + 1][x + i] ^=  row >> (8 - (y & 7));
+    }
 
     OLED_Refresh();
     OLED_Clear();
@@ -105,16 +111,37 @@ void system_task(void)
     Key_Read();
     if (key_state & 16)
     {
-      // cursor_x += (key_state >> 10 & 1) - (key_state >> 2 & 1);
-      // cursor_y += (key_state >> 7 & 1) - (key_state >> 5 & 1);
-      if (key_state & 0b111000000000 && cursor_x < OLED_W - 1)
-      cursor_x++;
+      if (key_state & 0b111000000000 && cursor_x < 0xFFFF)
+      {
+        cursor_x++;
+        if (cursor_x >= screen_x + OLED_W)
+          screen_x = cursor_x - OLED_W + 1;
+      }
       if (key_state & 0b1110 && cursor_x > 0)
-      cursor_x--;
-      if (key_state & 0b100010001000 && cursor_y < OLED_H - 1)
-      cursor_y++;
+      {
+        cursor_x--;
+        if (cursor_x < screen_x)
+          screen_x = cursor_x;
+      }
+      if (key_state & 0b100010001000 && cursor_y < 0xFFFF)
+      {
+        cursor_y++;
+        if (cursor_y >= screen_y + OLED_H)
+          screen_y = cursor_y - OLED_H + 1;
+      }
       if (key_state & 0b1000100010 && cursor_y > 0)
-      cursor_y--;
+      {
+        cursor_y--;
+        if (cursor_y < screen_y)
+          screen_y = cursor_y;
+      }
+    }
+
+    window_t *win = window_bottom;
+    while (win)
+    {
+      window_render(win);
+      win = win->z_next;
     }
 
     next_task();

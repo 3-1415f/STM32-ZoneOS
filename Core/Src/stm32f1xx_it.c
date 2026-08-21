@@ -34,6 +34,7 @@
 
 #define PendSV_Handler __attribute__((weak)) PendSV_Handler
 #define SysTick_Handler __attribute__((weak)) SysTick_Handler
+// #define HardFault_Handler __attribute__((weak)) HardFault_Handler
 
 /* USER CODE END PD */
 

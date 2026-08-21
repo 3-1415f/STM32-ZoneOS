@@ -3,8 +3,8 @@
 
 #include "main.h"
 
-#define HEAP_BLOCK_SIZE 64
-#define HEAP_BLOCK_NUM  32
+#define HEAP_BLOCK_SIZE 32
+#define HEAP_BLOCK_NUM  64
 
 void *heap_malloc(uint32_t size);
 void heap_free(void *ptr);
