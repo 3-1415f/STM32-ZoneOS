@@ -93,19 +93,7 @@ void BSOD(void)
   NVIC_SystemReset();
 }
 
-static uint16_t x;
 void task1(void)
-{
-  while (1) {
-    x++;
-    OLED_DrawInt(2, 12, x);
-    if (key_state & 128)
-    return;
-    next_task();
-  }
-}
-
-void task2(void)
 {
   window_t *win1 = WindowCreate(64, 16, "Win1", WINDOW_FLAG_DEFAULT);
   window_t *win2 = WindowCreate(64, 16, "Win2", WINDOW_FLAG_DEFAULT);
@@ -117,14 +105,6 @@ void task2(void)
     WindowDrawString(win2, 2, 2, win2->w, "Test Window");
     WindowClear(win3);
     WindowDrawString(win3, 2, 2, win3->w, "Welcome to SYS1!");
-    next_task();
-  }
-}
-
-void task3(void)
-{
-  while (1) {
-    LL_GPIO_TogglePin(ERROR_STATE_GPIO_Port, ERROR_STATE_Pin);
     next_task();
   }
 }
@@ -176,8 +156,7 @@ int main(void)
 
   OsInit();
 
-  new_task(task2);
-  new_task(task3);
+  new_task(task1);
 
   OLED_Init();
 

@@ -83,12 +83,18 @@ void WindowResize(window_t *win, uint16_t w, uint16_t h)
 void WindowFocus(window_t *win)
 {
   window_t *p = window_bottom;
-  while (p)
+  if (window_bottom == win)
+    window_bottom = window_bottom->z_next;
+  else
+  {
+    while (p->z_next != win)
+      p = p->z_next;
+    p->z_next = win->z_next;
+  }
+  while (p->z_next)
     p = p->z_next;
   p->z_next = win;
   win->z_next = 0;
-  if (window_bottom == win)
-    window_bottom = window_bottom->z_next;
 }
 
 void WindowClear(window_t *win)

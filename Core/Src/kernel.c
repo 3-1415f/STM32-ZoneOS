@@ -204,6 +204,7 @@ void check_cursor(window_t *win)
   }
 
   if (y < 0) { cursor_win = win; cursor_type = CURSOR_MOVE; return; }
+  cursor_win = win;
   cursor_type = CURSOR_NULL;
 }
 
@@ -211,7 +212,10 @@ void system_task(void)
 {
   uint32_t last_time = 0;
   uint8_t cursor_count = 0;
+  uint8_t last_cursor_pressed = 0;
   while (1) {
+    LL_GPIO_TogglePin(ERROR_STATE_GPIO_Port, ERROR_STATE_Pin);
+
     int8_t x = cursor_x - screen_x - 2;
     int8_t y = cursor_y - screen_y - 2;
     for (uint8_t i = MAX(0, -x); i < MIN(5, OLED_W - x); i++)
@@ -232,6 +236,7 @@ void system_task(void)
 
     KeyRead();
 
+    last_cursor_pressed = cursor_pressed;
     cursor_pressed = (key_state & 256) > 0;
 
     window_t *win = window_bottom;
@@ -242,6 +247,8 @@ void system_task(void)
       WindowRender(win);
       win = win->z_next;
     }
+    if (cursor_pressed && !last_cursor_pressed)
+      WindowFocus(cursor_win);
 
     uint16_t cursor_x_diff = cursor_x, cursor_y_diff = cursor_y;
     if (key_state & (16 | 256) && cursor_count < 2)
