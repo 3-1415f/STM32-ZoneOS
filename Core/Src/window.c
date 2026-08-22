@@ -7,7 +7,7 @@ uint32_t window_mask = 0;
 uint16_t screen_x = 0, screen_y = 0;
 uint8_t has_maximized_window = 0;
 
-#define MT 10
+#define MT 9
 #define MB 1
 #define ML 1
 #define MR 1
@@ -25,8 +25,6 @@ window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window
     return 0;
 
   window_t *win = &windows[idx];
-  win->x = screen_x + 32;
-  win->y = screen_y + 32;
   win->w = w;
   win->h = h;
   win->flag = window_flag;
@@ -36,12 +34,17 @@ window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window
 
   if (window_bottom == 0)
   {
+    win->x = screen_x + 16;
+    win->y = screen_y + 16;
     window_bottom = win;
     return win;
   }
+
   window_t *p = window_bottom;
-  while (p)
+  while (p->z_next)
     p = p->z_next;
+  win->x = p->x + 16;
+  win->y = p->y + 16;
   p->z_next = win;
   return win;
 }
@@ -68,7 +71,7 @@ void WindowResize(window_t *win, uint16_t w, uint16_t h)
   if (w < 8) w = 8;
   if (h < 8) h = 8;
 
-  if (win->h>>5 * win->w>>5 != h>>5 * w>>5)
+  if ((win->h+31)>>5 != (h+31)>>5 || (win->w+31)>>5 != (w+31)>>5)
   {
     heap_free(win->buf);
     win->buf = (uint8_t *)heap_malloc(((w + 31) & ~31) * ((h + 31) & ~31) / 8);
@@ -111,13 +114,12 @@ void WindowRender(window_t *win)
     OLED_DrawVLine(src_x - 1, MAX(0, src_y - MT), MIN(OLED_H, src_y + h + MB));
   if (src_x + w < OLED_W)
     OLED_DrawVLine(src_x + w, MAX(0, src_y - MT), MIN(OLED_H, src_y + h + MB));
-  if (src_y - MT >= 0)
-    OLED_DrawHLine(src_y - MT, MAX(0, src_x - ML), MIN(OLED_W, src_x + w + MR));
   if (src_y + h < OLED_H)
     OLED_DrawHLine(src_y + h, MAX(0, src_x - ML), MIN(OLED_W, src_x + w + MR));
-
-  if (win->title && src_y - 1 > 0)
-    OLED_DrawString(src_x + 1, src_y - 8, w - 2, win->title);
+  if (src_y > 0)
+    OLED_FillRect(MAX(0, src_x), MAX(0, src_y - MT), MIN(OLED_W, src_x + w), src_y);
+  if (win->title && src_y > 1)
+    OLED_DrawString(src_x, src_y - 8, w, win->title);
 
   if ( w + src_x <= 0 || h + src_y <= 0 || src_x >= OLED_W || src_y >= OLED_H || w == 0 || h == 0)
     return;
@@ -138,7 +140,7 @@ void WindowRender(window_t *win)
   }
   else
   {
-    if (src_y < 0) p1 = -1;
+    if (src_y < 0) p1 = (src_y-7) / 8;
 
     uint8_t b1 = ~(0xFF << (src_y & 7));
     uint8_t b2 = 0xFF >> (-(src_y + h) & 7);

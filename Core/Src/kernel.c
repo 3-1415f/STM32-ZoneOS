@@ -184,13 +184,13 @@ void check_cursor(window_t *win)
   int16_t x = cursor_x - win->x;
   int16_t y = cursor_y - win->y;
 
-  if (x < -2 || y < -11 || x > win->w + 1 || y > win->h + 1) return;
+  if (x < -2 || y < -10 || x > win->w + 1 || y > win->h + 1) return;
 
   if (win->flag & WINDOW_FLAG_RESIZABLE)
   {
     uint8_t left   = x < 1;
     uint8_t right  = x >= (int16_t)win->w - 1;
-    uint8_t top    = y < -8;
+    uint8_t top    = y < -7;
     uint8_t bottom = y >= (int16_t)win->h - 1;
 
     if (top && left)        { cursor_win = win; cursor_type = CURSOR_RESIZE_TL; return; }
@@ -206,9 +206,10 @@ void check_cursor(window_t *win)
   if (y < 0) { cursor_win = win; cursor_type = CURSOR_MOVE; return; }
 }
 
-static uint16_t last_time = 0;
 void system_task(void)
 {
+  uint16_t last_time = 0;
+  uint8_t cursor_count = 0;
   while (1) {
     int8_t x = cursor_x - screen_x - 2;
     int8_t y = cursor_y - screen_y - 2;
@@ -242,7 +243,7 @@ void system_task(void)
     }
 
     uint16_t cursor_x_diff = cursor_x, cursor_y_diff = cursor_y;
-    if (key_state & (16 | 256))
+    if (key_state & (16 | 256) && cursor_count < 2)
     {
       if (key_state & 0b111000000000 && cursor_x < 0xFFFF)
       {
@@ -269,6 +270,12 @@ void system_task(void)
           screen_y = cursor_y;
       }
     }
+    if (key_state & (16 | 256) && key_state & 0b1111010101110)
+    {
+      if (cursor_count == 0) cursor_count = 6;
+      else if (cursor_count > 1) cursor_count --;
+    }
+    else cursor_count = 0;
 
     cursor_x_diff -= cursor_x;
     cursor_y_diff -= cursor_y;

@@ -105,15 +105,18 @@ void task1(void)
   }
 }
 
-window_t *win;
 void task2(void)
 {
-  win = WindowCreate(45, 33, "Win1", WINDOW_FLAG_DEFAULT);
+  window_t *win1 = WindowCreate(64, 16, "Win1", WINDOW_FLAG_DEFAULT);
+  window_t *win2 = WindowCreate(64, 16, "Win2", WINDOW_FLAG_DEFAULT);
+  window_t *win3 = WindowCreate(64, 16, "Win3", WINDOW_FLAG_DEFAULT);
   while (1) {
-    WindowClear(win);
-    WindowDrawString(win, 1, 1, win->w, "Hello World!");
-    WindowDrawString(win, 1, 9, win->w, "Test Window");
-    WindowDrawString(win, 1, 17, win->w, "Welcome to SYS1!");
+    WindowClear(win1);
+    WindowDrawString(win1, 2, 2, win1->w, "Hello World!");
+    WindowClear(win2);
+    WindowDrawString(win2, 2, 2, win2->w, "Test Window");
+    WindowClear(win3);
+    WindowDrawString(win3, 2, 2, win3->w, "Welcome to SYS1!");
     next_task();
   }
 }
