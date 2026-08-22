@@ -1,18 +1,22 @@
 #include "window.h"
 #include <string.h>
 
+#define MT 9
+#define MB 1
+#define ML 1
+#define MR 1
+
 window_t windows[MAX_WINDOWS];
 window_t *window_bottom;
 uint32_t window_mask = 0;
 uint16_t screen_x = 0, screen_y = 0;
 uint8_t has_maximized_window = 0;
 
-#define MT 9
-#define MB 1
-#define ML 1
-#define MR 1
+const uint8_t DEFAULT_ICON[] = {
+  0x7F, 0x45, 0x45, 0x45, 0x45, 0x45, 0x7F
+};
 
-window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window_flag)
+window_t *WindowCreate(uint16_t w, uint16_t h, uint8_t window_flag, const char *title, const uint8_t *icon)
 {
   uint8_t idx = 0;
   __disable_irq();
@@ -28,9 +32,10 @@ window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window
   win->w = w;
   win->h = h;
   win->flag = window_flag;
+  win->title = title;
+  win->icon = icon;
   win->buf = (uint8_t *)heap_malloc(((w + 31) & ~31) * ((h + 31) & ~31) / 8);
   win->z_next = 0;
-  win->title = title;
 
   if (window_bottom == 0)
   {
@@ -124,8 +129,19 @@ void WindowRender(window_t *win)
     OLED_DrawHLine(src_y + h, MAX(0, src_x - ML), MIN(OLED_W, src_x + w + MR));
   if (src_y > 0)
     OLED_FillRect(MAX(0, src_x), MAX(0, src_y - MT), MIN(OLED_W, src_x + w), src_y);
-  if (win->title && src_y > 1)
-    OLED_DrawString(src_x, src_y - 8, w, win->title);
+  if (src_y > 1)
+  {
+    uint8_t y = src_y - 8;
+    for (uint8_t i = MAX(0, -src_x); i < MIN(7, OLED_W - src_x); i++) {
+      uint8_t row = win->icon[i];
+      if (y >= 0)
+        oled_buf[y >> 3][src_x + i] ^=  row << (y & 7);
+      if ((y & 7) > 1 && y <= OLED_H - 7)
+        oled_buf[(y >> 3) + 1][src_x + i] ^=  row >> (8 - (y & 7));
+    }
+    if (win->title)
+      OLED_DrawString(src_x + 8, src_y - 8, w - 8, win->title);
+  }
 
   if ( w + src_x <= 0 || h + src_y <= 0 || src_x >= OLED_W || src_y >= OLED_H || w == 0 || h == 0)
     return;

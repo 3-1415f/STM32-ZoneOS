@@ -95,9 +95,9 @@ void BSOD(void)
 
 void task1(void)
 {
-  window_t *win1 = WindowCreate(64, 16, "Win1", WINDOW_FLAG_DEFAULT);
-  window_t *win2 = WindowCreate(64, 16, "Win2", WINDOW_FLAG_DEFAULT);
-  window_t *win3 = WindowCreate(64, 16, "Win3", WINDOW_FLAG_DEFAULT);
+  window_t *win1 = WindowCreate(64, 16, WINDOW_FLAG_DEFAULT, "Win1", DEFAULT_ICON);
+  window_t *win2 = WindowCreate(64, 16, WINDOW_FLAG_DEFAULT, "Win2", DEFAULT_ICON);
+  window_t *win3 = WindowCreate(64, 16, WINDOW_FLAG_DEFAULT, "Win3", DEFAULT_ICON);
   while (1) {
     WindowClear(win1);
     WindowDrawString(win1, 2, 2, win1->w, "Hello World!");

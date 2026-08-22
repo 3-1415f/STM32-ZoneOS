@@ -330,6 +330,30 @@ void system_task(void)
         break;
     }
 
+    if (key_state & 4096)
+    {
+      if (key_state & 0b111000000000 && screen_x < 0xFFFF)
+      {
+        cursor_x++;
+        screen_x++;
+      }
+      if (key_state & 0b1110 && screen_x > 0)
+      {
+        cursor_x--;
+        screen_x--;
+      }
+      if (key_state & 0b100010001000 && screen_y < 0xFFFF)
+      {
+        cursor_y++;
+        screen_y++;
+      }
+      if (key_state & 0b1000100010 && screen_y > 0)
+      {
+        cursor_y--;
+        screen_y--;
+      }
+    }
+
     next_task();
   }
 }

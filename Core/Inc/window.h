@@ -8,8 +8,11 @@
 
 typedef struct window {
   uint16_t x, y, w, h;
-  uint8_t flag, *buf;
+  uint8_t flag;
+  uint8_t *buf;
   const char *title;
+  // icon 7x7
+  const uint8_t *icon;
   struct window *z_next;
 } window_t;
 
@@ -21,7 +24,7 @@ typedef struct window {
 
 #define WINDOW_FLAG_DEFAULT (WINDOW_FLAG_RESIZABLE)
 
-window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window_flag);
+window_t *WindowCreate(uint16_t w, uint16_t h, uint8_t window_flag, const char *title, const uint8_t *icon);
 
 void WindowSetFlag(window_t *win, uint8_t flag);
 
@@ -43,5 +46,6 @@ uint8_t WindowRedraw(window_t *win);
 
 extern uint16_t screen_x, screen_y;
 extern window_t *window_bottom;
+extern const uint8_t DEFAULT_ICON[];
 
 #endif
