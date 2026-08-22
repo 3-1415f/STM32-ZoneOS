@@ -111,7 +111,9 @@ void task2(void)
   win = WindowCreate(45, 33, "Win1", WINDOW_FLAG_DEFAULT);
   while (1) {
     WindowClear(win);
-    WindowDrawString(win, 0, 0, win->w, "Hello World!");
+    WindowDrawString(win, 1, 1, win->w, "Hello World!");
+    WindowDrawString(win, 1, 9, win->w, "Test Window");
+    WindowDrawString(win, 1, 17, win->w, "Welcome to SYS1!");
     next_task();
   }
 }

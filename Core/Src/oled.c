@@ -4,6 +4,16 @@
 
 uint8_t oled_buf[OLED_PAGES][OLED_W];
 
+inline static void I2C_Send(I2C_TypeDef *I2Cx, uint8_t data) {
+  while (!LL_I2C_IsActiveFlag_TXE(I2Cx));
+  LL_I2C_TransmitData8(I2Cx, data);
+}
+
+inline static void I2C_End(I2C_TypeDef *I2Cx) {
+  while (!LL_I2C_IsActiveFlag_BTF(I2Cx));
+  LL_I2C_GenerateStopCondition(I2Cx);
+}
+
 static void I2C_Start(I2C_TypeDef *I2Cx, uint8_t DevAddr)
 {
   while (LL_I2C_IsActiveFlag_BUSY(I2Cx));
@@ -66,7 +76,6 @@ void OLED_Init()
 void OLED_Refresh(void)
 {
   const uint8_t *end = (uint8_t *)oled_buf + OLED_W * OLED_PAGES;
-
   I2C_Start(I2C1, OLED_I2C_ADDR);
   I2C_Send(I2C1, 0x40);
   for (uint8_t *p = (uint8_t *)oled_buf; p < end; ++p)
@@ -78,15 +87,6 @@ void OLED_Clear(void)
 {
   memset(oled_buf, 0, sizeof(oled_buf));
 }
-
-/*
-void OLED_SetPixel(uint8_t x, uint8_t y, uint8_t color)
-{
-  if (x >= OLED_W || y >= OLED_H) return;
-  if (color) oled_buf[y >> 3][x] |=  (1 << (y & 7));
-  else       oled_buf[y >> 3][x] &= ~(1 << (y & 7));
-}
-*/
 
 void OLED_FillRect(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 {
@@ -274,13 +274,14 @@ const uint8_t font_data[95][5] = {
 /*~*/ {0x02, 0x01, 0x02, 0x04, 0x02},
 };
 
-void OLED_DrawChar(int8_t x, int8_t y, char ch)
+void OLED_DrawChar(int8_t x, int8_t y, int8_t w, char ch)
 {
   if (x < -5) return;
   if (y >= OLED_H) return;
   if (ch < ' ' || ch > '~') return;
   const uint8_t *g = font_data[ch - ' '];
-  for (uint8_t i = MAX(0, -x); i < MIN(5, OLED_W - x); i++) {
+  w = MIN(MIN(5, OLED_W - x), w);
+  for (uint8_t i = MAX(0, -x); i < w; i++) {
     uint8_t row = g[i];
     if (y >= 0)
       oled_buf[y >> 3][x + i] ^=  row << (y & 7);
@@ -289,36 +290,15 @@ void OLED_DrawChar(int8_t x, int8_t y, char ch)
   }
 }
 
-void OLED_DrawString(int8_t x, int8_t y, uint8_t w, const char *s)
+void OLED_DrawString(int8_t x, int8_t y, int8_t w, const char *s)
 {
-  int8_t x_dst = x + w - 5;
-  while (*s && x <= x_dst) {OLED_DrawChar(x, y, *s); x += 6; s++;}
+  while (*s && w > 0) {OLED_DrawChar(x, y, w, *s); x += 6; w-=6; s++;}
 }
 
 void OLED_DrawInt(int8_t x, int8_t y, uint16_t n)
 {
-    if (n == 0) { OLED_DrawChar(x, y, '0'); return; }
-    uint16_t a = 10000;
-    while (a > n) { a /= 10; }
-    while (a) { OLED_DrawChar(x, y, '0' + n / a % 10); x += 6; a /= 10; }
+  if (n == 0) { OLED_DrawChar(x, y, 5, '0'); return; }
+  uint16_t a = 10000;
+  while (a > n) { a /= 10; }
+  while (a) { OLED_DrawChar(x, y, 5, '0' + n / a % 10); x += 6; a /= 10; }
 }
-
-// void OLED_DrawBigChar(uint8_t x, uint8_t y, char ch)
-// {
-//   const uint8_t *g = get_glyph(ch);
-//   for (uint8_t r = 0; r < 5; r++) {
-//     uint8_t row = g[r];
-//     for (uint8_t c = 0; c < 7; c++) {
-//       if (row & (1 << c)) {
-//         //OLED_SetPixel(x + r*2,     y + c*2,     1);
-//         //OLED_SetPixel(x + r*2 + 1, y + c*2,     1);
-//         //OLED_SetPixel(x + r*2,     y + c*2 + 1, 1);
-//         //OLED_SetPixel(x + r*2 + 1, y + c*2 + 1, 1);
-//         oled_buf[(y + c*2    ) >> 3][x + r*2    ] ^=  (1 << ((y + c*2    ) & 7));
-//         oled_buf[(y + c*2    ) >> 3][x + r*2 + 1] ^=  (1 << ((y + c*2    ) & 7));
-//         oled_buf[(y + c*2 + 1) >> 3][x + r*2    ] ^=  (1 << ((y + c*2 + 1) & 7));
-//         oled_buf[(y + c*2 + 1) >> 3][x + r*2 + 1] ^=  (1 << ((y + c*2 + 1) & 7));
-//       }
-//     }
-//   }
-// }

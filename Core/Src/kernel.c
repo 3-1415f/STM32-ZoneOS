@@ -203,7 +203,7 @@ void check_cursor(window_t *win)
     if (bottom)             { cursor_win = win; cursor_type = CURSOR_RESIZE_B;  return; }
   }
 
-  if (y < 0) { cursor_win = win; cursor_type = cursor_pressed ? CURSOR_MOVING : CURSOR_MOVE; return; }
+  if (y < 0) { cursor_win = win; cursor_type = CURSOR_MOVE; return; }
 }
 
 static uint16_t last_time = 0;
@@ -233,10 +233,10 @@ void system_task(void)
     cursor_pressed = (key_state & 256) > 0;
 
     window_t *win = window_bottom;
-    cursor_type = CURSOR_NULL;
+    if (!cursor_pressed) cursor_type = CURSOR_NULL;
     while (win)
     {
-      check_cursor(win);
+      if (!cursor_pressed) check_cursor(win);
       WindowRender(win);
       win = win->z_next;
     }
@@ -269,8 +269,11 @@ void system_task(void)
           screen_y = cursor_y;
       }
     }
+
     cursor_x_diff -= cursor_x;
     cursor_y_diff -= cursor_y;
+
+    if (cursor_pressed && cursor_type == CURSOR_MOVE) cursor_type = CURSOR_MOVING;
     if (cursor_type != CURSOR_NULL && cursor_pressed && (cursor_x_diff != 0 || cursor_y_diff != 0))
     switch (cursor_type)
     {

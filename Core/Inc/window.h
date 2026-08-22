@@ -35,9 +35,9 @@ void WindowClear(window_t *win);
 
 void WindowRender(window_t *win);
 
-void WindowDrawChar(window_t *win, int16_t x, int16_t y, char ch);
+void WindowDrawChar(window_t *win, int16_t x, int16_t y, int8_t w, char ch);
 
-void WindowDrawString(window_t *win, int16_t x, int16_t y, uint8_t w, const char *s);
+void WindowDrawString(window_t *win, int16_t x, int16_t y, int8_t w, const char *s);
 
 uint8_t WindowRedraw(window_t *win);
 

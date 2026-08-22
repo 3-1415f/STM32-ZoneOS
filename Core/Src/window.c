@@ -65,7 +65,10 @@ void WindowDestroy(window_t *win)
 
 void WindowResize(window_t *win, uint16_t w, uint16_t h)
 {
-  if (win->h>>4 != h>>4 || win->w>>4 != w>>4)
+  if (w < 8) w = 8;
+  if (h < 8) h = 8;
+
+  if (win->h>>5 * win->w>>5 != h>>5 * w>>5)
   {
     heap_free(win->buf);
     win->buf = (uint8_t *)heap_malloc(((w + 31) & ~31) * ((h + 31) & ~31) / 8);
@@ -129,9 +132,9 @@ void WindowRender(window_t *win)
 
   if (p1 == p2)
   {
-    uint8_t p = 0xFF >> (8 - (h & 7)) << (src_y & 7);
+    uint8_t b = 0xFF >> (-h & 7) << (src_y & 7);
     for (uint16_t x = src_x > 0 ? src_x : 0; x < src_x + w; x++)
-      oled_buf[p1][x] = (oled_buf[p1][x] & ~p) | (win->buf[x - src_x] << (src_y & 7) & p);
+      oled_buf[p1][x] = (oled_buf[p1][x] & ~b) | (win->buf[x - src_x] << (src_y & 7) & b);
   }
   else
   {
@@ -139,9 +142,12 @@ void WindowRender(window_t *win)
 
     uint8_t b1 = ~(0xFF << (src_y & 7));
     uint8_t b2 = 0xFF >> (-(src_y + h) & 7);
-    for (uint16_t x = src_x > 0 ? src_x : 0; x < src_x + w; x++) {
-      if (p1 >= 0) oled_buf[p1][x] = (oled_buf[p1][x] & b1) | (win->buf[x - src_x] << (src_y & 7));
-      if (p2 < OLED_PAGES) oled_buf[p2][x] = (oled_buf[p2][x] & ~b2) | ((win->buf[(p2 - p1 - 1) * page_size + x - src_x] << (8 - (src_y & 7)) | win->buf[(p2 - p1) * page_size + x - src_x] >> (src_y & 7)) & b2);
+
+    for (uint16_t x = src_x > 0 ? 0 : -src_x; x < w; x++)
+    {
+      if (p1 >= 0) oled_buf[p1][x + src_x] = (oled_buf[p1][x + src_x] & b1) | (win->buf[x] << (src_y & 7));
+      if (p2 < OLED_PAGES) oled_buf[p2][x + src_x] = (oled_buf[p2][x + src_x] & ~b2)
+      | (b2 & ((uint16_t)win->buf[(p2 - p1 - 1) * page_size + x] | (uint16_t)win->buf[(p2 - p1) * page_size + x] << 8) >> (8 - (src_y & 7)));
     }
     for (int16_t p = p1 > -1 ? p1 + 1 : 0; p < p2; p++)
     {
@@ -154,7 +160,7 @@ void WindowRender(window_t *win)
   }
 }
 
-void WindowDrawChar(window_t *win, int16_t x, int16_t y, char ch)
+void WindowDrawChar(window_t *win, int16_t x, int16_t y, int8_t w, char ch)
 {
   if (x < -5) return;
   if (y >= OLED_H) return;
@@ -162,7 +168,8 @@ void WindowDrawChar(window_t *win, int16_t x, int16_t y, char ch)
 
   const uint16_t page_size = (win->w + 31) & ~31;
   const uint8_t *g = font_data[ch - ' '];
-  for (uint8_t i = MAX(0, -x); i < MIN(5, win->w - x); i++) {
+  w = MIN(MIN(5, win->w - x), w);
+  for (uint8_t i = MAX(0, -x); i < w; i++) {
     uint8_t row = g[i];
     if (y >= 0)
       win->buf[(y >> 3) * page_size + x + i] ^=  row << (y & 7);
@@ -171,10 +178,9 @@ void WindowDrawChar(window_t *win, int16_t x, int16_t y, char ch)
   }
 }
 
-void WindowDrawString(window_t *win, int16_t x, int16_t y, uint8_t w, const char *s)
+void WindowDrawString(window_t *win, int16_t x, int16_t y, int8_t w, const char *s)
 {
-  int8_t x_dst = x + w - 5;
-  while (*s && x <= x_dst) {WindowDrawChar(win, x, y, *s); x += 6; s++;}
+  while (*s && w > 0) {WindowDrawChar(win, x, y, w, *s); x += 6; w -= 6; s++;}
 }
 
 uint8_t WindowRedraw(window_t *win)
