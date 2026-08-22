@@ -67,9 +67,9 @@ void DWT_Init(void)
   DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 
-uint16_t SystemClockMS(void)
+uint32_t SystemClock(void)
 {
-  return (uint16_t)((DWT->CYCCNT) / (SystemCoreClock / 1000));
+  return (DWT->CYCCNT) / (SystemCoreClock / 1000000);
 }
 
 void KeyRead(void)
@@ -204,11 +204,12 @@ void check_cursor(window_t *win)
   }
 
   if (y < 0) { cursor_win = win; cursor_type = CURSOR_MOVE; return; }
+  cursor_type = CURSOR_NULL;
 }
 
 void system_task(void)
 {
-  uint16_t last_time = 0;
+  uint32_t last_time = 0;
   uint8_t cursor_count = 0;
   while (1) {
     int8_t x = cursor_x - screen_x - 2;
@@ -222,8 +223,8 @@ void system_task(void)
         oled_buf[(y >> 3) + 1][x + i] ^=  row >> (8 - (y & 7));
     }
 
-    uint16_t time = SystemClockMS();
-    OLED_DrawInt(2, 2, 1000 / (time - last_time));
+    uint32_t time = SystemClock();
+    OLED_DrawInt(2, 2, 1000000 / (time - last_time));
     OLED_DrawString(14, 2, 18, "FPS");
     last_time = time;
     OLED_Refresh();
