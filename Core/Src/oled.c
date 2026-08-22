@@ -91,8 +91,8 @@ void OLED_SetPixel(uint8_t x, uint8_t y, uint8_t color)
 void OLED_FillRect(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 {
   if (x1 >= OLED_W || y1 >= OLED_H) return;
-  if (x2 >= OLED_W) x2 = OLED_W - 1;
-  if (y2 >= OLED_H) y2 = OLED_H - 1;
+  if (x2 > OLED_W) x2 = OLED_W;
+  if (y2 > OLED_H) y2 = OLED_H;
 
   uint8_t p1 = y1 >> 3;
   uint8_t p2 = y2 >> 3;
@@ -113,8 +113,8 @@ void OLED_FillRect(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 void OLED_DrawRect(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 {
   if (x1 >= OLED_W || y1 >= OLED_H) return;
-  if (x2 >= OLED_W) x2 = OLED_W - 1;
-  if (y2 >= OLED_H) y2 = OLED_H - 1;
+  if (x2 > OLED_W) x2 = OLED_W;
+  if (y2 > OLED_H) y2 = OLED_H;
 
   uint8_t *p = oled_buf[y1 >> 3];
   uint8_t b = 1 << (y1 & 7);
@@ -147,7 +147,7 @@ void OLED_DrawRect(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 void OLED_DrawHLine(uint8_t y, uint8_t x1, uint8_t x2)
 {
   if (y >= OLED_H || x1 >= OLED_W) return;
-  if (x2 >= OLED_W) x2 = OLED_W - 1;
+  if (x2 > OLED_W) x2 = OLED_W;
 
   uint8_t *p = oled_buf[y >> 3];
   uint8_t b = 1 << (y & 7);
@@ -158,7 +158,7 @@ void OLED_DrawHLine(uint8_t y, uint8_t x1, uint8_t x2)
 void OLED_DrawVLine(uint8_t x, uint8_t y1, uint8_t y2)
 {
   if (x >= OLED_W || y1 >= OLED_H) return;
-  if (y2 >= OLED_H) y2 = OLED_H - 1;
+  if (y2 > OLED_H) y2 = OLED_H;
 
   uint8_t p1 = y1 >> 3;
   uint8_t p2 = y2 >> 3;
@@ -176,7 +176,7 @@ void OLED_DrawVLine(uint8_t x, uint8_t y1, uint8_t y2)
 }
 
 // Font data [0x20-0x7E]
-static const uint8_t font_data[][5] = {
+const uint8_t font_data[95][5] = {
 /* */ {0x00, 0x00, 0x00, 0x00, 0x00},
 /*!*/ {0x00, 0x00, 0x5F, 0x00, 0x00},
 /*"*/ {0x00, 0x07, 0x00, 0x07, 0x00},

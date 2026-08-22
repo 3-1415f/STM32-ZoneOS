@@ -1,21 +1,28 @@
-#ifndef __SYS_H
-#define __SYS_H
+#ifndef __KERNEL_H
+#define __KERNEL_H
 
 #include "main.h"
-#include "mem.h"
 #include "window.h"
 #include "oled.h"
 
+#define HEAP_BLOCK_SIZE 32
+#define HEAP_BLOCK_NUM  64
+
+void *heap_malloc(uint32_t size);
+void heap_free(void *ptr);
+
+extern uint32_t heap_pool[HEAP_BLOCK_NUM][HEAP_BLOCK_SIZE];
+extern uint8_t heap_pool_used[HEAP_BLOCK_NUM];
+
 typedef struct task_tcb {
-  uint32_t *sp;             // 任务栈指针
-//uint32_t time_slice;      // 剩余时间片
-  void (*task_func)(void);  // 任务函数指针
-  struct task_tcb *next;    // 下一个任务指针
+  uint32_t *sp;
+  void (*task_func)(void);
+  struct task_tcb *next;
 } task_tcb_t;
 
-#define TASK_STACK_SIZE 128  // 任务栈大小/字
-#define TIME_SLICE      50   // 轮转时间片/ms
-#define MAX_TASKS       16   // 最大任务数
+#define TASK_STACK_SIZE 128
+#define TIME_SLICE      50
+#define MAX_TASKS       16
 
 static inline void next_task()
 {
@@ -30,7 +37,8 @@ task_tcb_t *new_task(void (*func)(void));
 void task_switch(void);
 void SysTick_Handler(void);
 void system_task(void);
-void start_scheduler(void);
+void OsInit(void);
+void OsStart(void);
 
 extern volatile uint16_t key_state;
 extern uint32_t task_pool_stack[MAX_TASKS][TASK_STACK_SIZE];

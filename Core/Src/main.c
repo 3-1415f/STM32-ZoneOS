@@ -24,8 +24,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "oled.h"
-#include "mem.h"
-#include "sys.h"
+#include "kernel.h"
 #include "window.h"
 #include <string.h>
 
@@ -107,47 +106,12 @@ void task1(void)
 }
 
 window_t *win;
-uint8_t a = 0;
-uint16_t last_key_state = 0;
 void task2(void)
 {
-  win = window_create(45, 33, "Win1");
-  for (uint32_t i = 0; i < win->w; i++)
-    for (uint32_t j = 0; j < (win->h+7)/8; j++)
-      win->buf[j*(win->w+31&~31)+i] = 0b10101010;
+  win = WindowCreate(45, 33, "Win1", WINDOW_FLAG_DEFAULT);
   while (1) {
-    for (uint8_t i = 0; i < 4; i++)
-    for (uint8_t j = 0; j < 4; j++)
-    if (key_state & (1 << (i * 4 + j)))
-    OLED_FillRect(2+i*4, 32+j*4, 4+i*4, 34+j*4);
-    if (key_state & ~last_key_state & 64)
-      a = !a;
-    if (a)
-    {
-      // if (key_state & 0b111000000000)
-      // win->x++;
-      // if (key_state & 0b1110)
-      // win->x--;
-      // if (key_state & 0b100010001000)
-      // win->y++;
-      // if (key_state & 0b1000100010)
-      // win->y--;
-    }
-    else
-    {
-      if (key_state & 0b111000000000)
-      window_resize(win, win->w+1, win->h);
-      if (key_state & 0b1110 && win->w > 0)
-      window_resize(win, win->w-1, win->h);
-      if (key_state & 0b100010001000)
-      window_resize(win, win->w, win->h+1);
-      if (key_state & 0b1000100010 && win->h > 0)
-      window_resize(win, win->w, win->h-1);
-      for (uint32_t i = 0; i < win->w; i++)
-        for (uint32_t j = 0; j < (win->h+7)/8; j++)
-          win->buf[j*(win->w+31&~31)+i] = 0b10101010;
-    }
-    last_key_state = key_state;
+    WindowClear(win);
+    WindowDrawString(win, 0, 0, win->w, "Hello World!");
     next_task();
   }
 }
@@ -205,18 +169,14 @@ int main(void)
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
 
-  // 设置 PendSV 中断优先级
-  NVIC_SetPriority(PendSV_IRQn, 0xFF);
-
-  task_stack_init(task_pool_tcb, system_task, task_pool_stack[0]);
-  task_pool_tcb->next = task_pool_tcb;
+  OsInit();
 
   new_task(task2);
   new_task(task3);
 
   OLED_Init();
 
-  start_scheduler();
+  OsStart();
 
   /* USER CODE END 2 */
 

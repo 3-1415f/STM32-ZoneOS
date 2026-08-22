@@ -32,5 +32,6 @@ void OLED_DrawInt(int8_t x, int8_t y, uint16_t n);
 // void OLED_DrawBigChar(uint8_t x, uint8_t y, char ch);
 
 extern uint8_t oled_buf[OLED_PAGES][OLED_W];
+extern const uint8_t font_data[95][5];
 
 #endif

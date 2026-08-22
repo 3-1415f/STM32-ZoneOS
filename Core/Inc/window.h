@@ -2,7 +2,7 @@
 #define __WINDOW_H
 
 #include "main.h"
-#include "mem.h"
+#include "kernel.h"
 #include "oled.h"
 #include "def.h"
 
@@ -15,21 +15,31 @@ typedef struct window {
 
 #define MAX_WINDOWS     10
 
-#define WINDOW_FLAG_VISIBLE 1
-#define WINDOW_FLAG_RESIZABLE 2
+#define WINDOW_FLAG_RESIZABLE 1
+#define WINDOW_FLAG_MINIMIZED 2
 #define WINDOW_FLAG_MAXIMIZED 4
 
-window_t *window_create(uint16_t w, uint16_t h, const char *title);
+#define WINDOW_FLAG_DEFAULT (WINDOW_FLAG_RESIZABLE)
 
-void window_destroy(window_t *win);
+window_t *WindowCreate(uint16_t w, uint16_t h, const char *title, uint8_t window_flag);
 
-void window_resize(window_t *win, uint16_t w, uint16_t h);
+void WindowSetFlag(window_t *win, uint8_t flag);
 
-void window_focus(window_t *win);
+void WindowDestroy(window_t *win);
 
-void window_render(window_t *win);
+void WindowResize(window_t *win, uint16_t w, uint16_t h);
 
-// uint8_t window_redraw(window_t *win);
+void WindowFocus(window_t *win);
+
+void WindowClear(window_t *win);
+
+void WindowRender(window_t *win);
+
+void WindowDrawChar(window_t *win, int16_t x, int16_t y, char ch);
+
+void WindowDrawString(window_t *win, int16_t x, int16_t y, uint8_t w, const char *s);
+
+uint8_t WindowRedraw(window_t *win);
 
 extern uint16_t screen_x, screen_y;
 extern window_t *window_bottom;
