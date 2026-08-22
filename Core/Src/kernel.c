@@ -1,7 +1,7 @@
 #include "kernel.h"
 
 uint32_t heap_pool[HEAP_BLOCK_NUM][HEAP_BLOCK_SIZE];
-uint8_t heap_pool_used[HEAP_BLOCK_NUM] = {0x80 | HEAP_BLOCK_NUM, [HEAP_BLOCK_NUM - 1] = 0x80 | HEAP_BLOCK_NUM};
+uint8_t heap_pool_used[HEAP_BLOCK_NUM] = {0x80 | (HEAP_BLOCK_NUM - 1), [HEAP_BLOCK_NUM - 1] = 0x80 | (HEAP_BLOCK_NUM - 1)};
 
 void *heap_malloc(uint32_t size)
 {
@@ -27,8 +27,8 @@ void *heap_malloc(uint32_t size)
   if ((*p&0x7f) >= blocks) // (*p&0x7f + 1) > blocks
     p[*p&0x7f] = p[blocks] = *p - blocks; // = (*p&0x7f - blocks) | 0x80
   *p = p[blocks - 1] = blocks - 1;
-  __enable_irq();
 
+  __enable_irq();
   return heap_pool[p - heap_pool_used];
 }
 
