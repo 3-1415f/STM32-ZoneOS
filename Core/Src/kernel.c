@@ -37,7 +37,7 @@ void heap_free(void *ptr)
   if (ptr < (void *)heap_pool || ptr >= (void *)(heap_pool + HEAP_BLOCK_NUM * HEAP_BLOCK_SIZE * sizeof(uint32_t)))
     return;
 
-  uint8_t idx = (uint8_t)(((uint32_t)ptr - (uint32_t)heap_pool) / HEAP_BLOCK_SIZE);
+  uint8_t idx = (uint8_t)(((uint32_t)ptr - (uint32_t)heap_pool) / (HEAP_BLOCK_SIZE * sizeof(uint32_t)));
   uint8_t *p = heap_pool_used + idx;
   __disable_irq();
   if (idx > 0 && (*(p-1) & 0x80))
