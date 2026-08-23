@@ -34,6 +34,8 @@ void WindowResize(window_t *win, uint16_t w, uint16_t h);
 
 void WindowFocus(window_t *win);
 
+void WindowMinimize(window_t *win);
+
 void WindowClear(window_t *win);
 
 void WindowRender(window_t *win);

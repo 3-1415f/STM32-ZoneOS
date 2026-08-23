@@ -84,6 +84,16 @@ void WindowResize(window_t *win, uint16_t w, uint16_t h)
 
 void WindowFocus(window_t *win)
 {
+  if (win->flag & WINDOW_FLAG_MINIMIZED)
+  {
+    window_t *p = window_bottom;
+    while (p->z_next)
+      p = p->z_next;
+    win->z_next = 0;
+    win->flag &= ~WINDOW_FLAG_MINIMIZED;
+    p->z_next = win;
+    return;
+  }
   window_t *p = window_bottom;
   if (window_bottom == win)
     window_bottom = window_bottom->z_next;
@@ -95,8 +105,22 @@ void WindowFocus(window_t *win)
   }
   while (p->z_next)
     p = p->z_next;
-  p->z_next = win;
   win->z_next = 0;
+  p->z_next = win;
+}
+
+void WindowMinimize(window_t *win)
+{
+  win->flag |= WINDOW_FLAG_MINIMIZED;
+  if (window_bottom == win)
+  {
+    window_bottom = 0;
+    return;
+  }
+  window_t *p = window_bottom;
+  while (p->z_next != win)
+    p = p->z_next;
+  p->z_next = win->z_next;
 }
 
 void WindowClear(window_t *win)

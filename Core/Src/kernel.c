@@ -301,7 +301,12 @@ void system_task(void)
       {
         window_t *taskbar_win = Taskbar_Click(cursor_y - screen_y);
         if (taskbar_win)
-          WindowFocus(taskbar_win);
+        {
+          if (!(taskbar_win->flag & WINDOW_FLAG_MINIMIZED) && taskbar_win->z_next == 0)
+            WindowMinimize(taskbar_win);
+          else
+            WindowFocus(taskbar_win);
+        }
       }
       else
         WindowFocus(cursor_win);
