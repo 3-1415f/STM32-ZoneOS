@@ -86,11 +86,16 @@ void WindowFocus(window_t *win)
 {
   if (win->flag & WINDOW_FLAG_MINIMIZED)
   {
+    win->flag &= ~WINDOW_FLAG_MINIMIZED;
+    win->z_next = 0;
+    if (window_bottom == 0)
+    {
+      window_bottom = win;
+      return;
+    }
     window_t *p = window_bottom;
     while (p->z_next)
       p = p->z_next;
-    win->z_next = 0;
-    win->flag &= ~WINDOW_FLAG_MINIMIZED;
     p->z_next = win;
     return;
   }
