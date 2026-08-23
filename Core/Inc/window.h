@@ -47,5 +47,7 @@ uint8_t WindowRedraw(window_t *win);
 extern uint16_t screen_x, screen_y;
 extern window_t *window_bottom;
 extern const uint8_t DEFAULT_ICON[];
+extern window_t windows[MAX_WINDOWS];
+extern uint32_t window_mask;
 
 #endif

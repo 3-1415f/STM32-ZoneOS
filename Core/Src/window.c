@@ -73,9 +73,6 @@ void WindowDestroy(window_t *win)
 
 void WindowResize(window_t *win, uint16_t w, uint16_t h)
 {
-  if (w < 8) w = 8;
-  if (h < 8) h = 8;
-
   if ((win->h+31)>>5 != (h+31)>>5 || (win->w+31)>>5 != (w+31)>>5)
   {
     heap_free(win->buf);

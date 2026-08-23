@@ -6,7 +6,7 @@
 
 ## 特性
 
-- **抢占式任务调度**：基于 SysTick 时钟节拍与 PendSV 异常实现任务切换，时间片 50ms，最多支持 16 个任务。
+- **抢占式任务调度**：基于 SysTick 时钟节拍与 PendSV 异常实现任务切换，最多支持 16 个任务。
 - **动态内存管理**：提供堆管理器（`heap_malloc` / `heap_free`），支持任务控制块与窗口对象的动态分配。
 - **窗口系统**：支持窗口创建、销毁、调整大小、焦点切换与层级管理，最多 10 个窗口。
 - **OLED 显示驱动**：基于 I2C 的 SSD1306 OLED (128×64)，支持字符、字符串、整数绘制与矩形、直线绘图。
@@ -25,26 +25,23 @@
 ## 工程结构
 
 ```
-SYS1/
-├── Core/
-│   ├── Inc/
-│   │   ├── def.h        // 通用宏 (MAX/MIN)
-│   │   ├── kernel.h     // 内核接口：任务、堆、调度
-│   │   ├── window.h     // 窗口系统接口
-│   │   ├── oled.h       // OLED 驱动接口
-│   │   ├── gpio.h / i2c.h
-│   │   └── stm32f1xx_it.h
-│   └── Src/
-│       ├── main.c       // 主程序入口、示例任务、BSOD
-│       ├── kernel.c     // 内核实现：任务管理与上下文切换
-│       ├── window.c     // 窗口系统实现
-│       ├── oled.c       // OLED 驱动实现
-│       ├── gpio.c / i2c.c
-│       ├── pendsv.s     // PendSV 上下文切换汇编
-│       └── stm32f1xx_it.c
-└── Drivers/
-    ├── CMSIS/
-    └── STM32F1xx_HAL_Driver/
+STM32-ZoneOS/
+└── Core/
+    ├── Inc/
+    │   ├── def.h        // 通用宏 (MAX/MIN)
+    │   ├── kernel.h     // 内核接口：任务、堆、调度
+    │   ├── window.h     // 窗口系统接口
+    │   ├── oled.h       // OLED 驱动接口
+    │   ├── gpio.h / i2c.h
+    │   └── stm32f1xx_it.h
+    └── Src/
+        ├── main.c       // 主程序入口、示例任务
+        ├── kernel.c     // 内核实现：任务管理与上下文切换
+        ├── window.c     // 窗口系统实现
+        ├── oled.c       // OLED 驱动实现
+        ├── gpio.c / i2c.c
+        ├── pendsv.s     // PendSV 上下文切换汇编
+        └── stm32f1xx_it.c
 ```
 
 ## 软件架构
@@ -58,7 +55,7 @@ SYS1/
 
 ### 窗口系统 (window)
 
-- 每个窗口拥有独立帧缓冲区，通过 `WindowRender`/`WindowRedraw` 合成到 OLED 主缓冲区。
+- 每个窗口拥有独立帧缓冲区，通过 `WindowRender` 合成到 OLED 主缓冲区。
 - 支持窗口标志：可调整大小 (`WINDOW_FLAG_RESIZABLE`)、最小化 (`WINDOW_FLAG_MINIMIZED`)、最大化 (`WINDOW_FLAG_MAXIMIZED`)。
 - `z_next` 指针维护窗口 Z 轴顺序，支持焦点切换 (`WindowFocus`)。
 
@@ -69,10 +66,13 @@ SYS1/
 
 ## 使用说明
 
-1. 使用 STM32CubeMX 打开 `SYS1.ioc`文件， 生成基础工程（I2C1、GPIO、SysTick、NVIC 配置）。
+1. 使用 STM32CubeMX 打开 `SYS1.ioc` 文件， 生成基础工程（I2C1、GPIO、SysTick、NVIC 配置）。
 2. 将 `Core/Inc` 与 `Core/Src` 下的文件加入工程。
 3. 编译并烧录到 STM32F103 开发板。
 4. 上电后将自动启动内核，运行示例任务（计数显示、窗口绘制、LED 闪烁）。
+
+> [!NOTE]
+> 本项目的 `SYS1.ioc` 文件适配于 STM32F103C8，用户代码适配于 STM32F103，其他型号可能需要调整。
 
 ## 关键配置
 

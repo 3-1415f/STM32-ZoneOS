@@ -59,6 +59,7 @@ task_tcb_t *current_task = task_pool_tcb;
 volatile uint16_t key_state = 0;
 uint16_t cursor_x = OLED_W / 2,  cursor_y = OLED_H / 2;
 uint8_t cursor_pressed = 0;
+static int16_t diff_x, diff_y;
 
 void DWT_Init(void)
 {
@@ -188,29 +189,80 @@ void check_cursor(window_t *win)
 
   if (win->flag & WINDOW_FLAG_RESIZABLE)
   {
-    uint8_t left   = x < 1;
-    uint8_t right  = x >= (int16_t)win->w - 1;
-    uint8_t top    = y < -7;
-    uint8_t bottom = y >= (int16_t)win->h - 1;
-
-    if (top && left)        { cursor_win = win; cursor_type = CURSOR_RESIZE_TL; return; }
-    if (top && right)       { cursor_win = win; cursor_type = CURSOR_RESIZE_TR; return; }
-    if (bottom && left)     { cursor_win = win; cursor_type = CURSOR_RESIZE_BL; return; }
-    if (bottom && right)    { cursor_win = win; cursor_type = CURSOR_RESIZE_BR; return; }
-    if (left)               { cursor_win = win; cursor_type = CURSOR_RESIZE_L;  return; }
-    if (right)              { cursor_win = win; cursor_type = CURSOR_RESIZE_R;  return; }
-    if (top)                { cursor_win = win; cursor_type = CURSOR_RESIZE_T;  return; }
-    if (bottom)             { cursor_win = win; cursor_type = CURSOR_RESIZE_B;  return; }
+    if (y >= (int16_t)win->h - 1)
+    {
+      diff_y = cursor_y - win->h;
+      if (x >= (int16_t)win->w - 1)
+        { diff_x = cursor_x - win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_BR; return; }
+      if (x < 1)
+        { diff_x = cursor_x + win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_BL; return; }
+      cursor_win = win; cursor_type = CURSOR_RESIZE_B; return;
+    }
+    if (y < -7)
+    {
+      diff_y = cursor_y + win->h;
+      if (x >= (int16_t)win->w - 1)
+        { diff_x = cursor_x - win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_TR; return; }
+      if (x < 1)
+        { diff_x = cursor_x + win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_TL; return; }
+      cursor_win = win; cursor_type = CURSOR_RESIZE_T; return;
+    }
+    if (x >= (int16_t)win->w - 1)
+      { diff_x = cursor_x - win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_R; return; }
+    if (x < 1)
+      { diff_x = cursor_x + win->w; cursor_win = win; cursor_type = CURSOR_RESIZE_L; return; }
   }
 
-  if (y < 0) { cursor_win = win; cursor_type = CURSOR_MOVE; return; }
+  if (y < 0) { diff_y = cursor_y - win->y; diff_x = cursor_x - win->x; cursor_win = win; cursor_type = CURSOR_MOVE; return; }
   cursor_win = win;
   cursor_type = CURSOR_NULL;
 }
 
+static void Taskbar_Render(void)
+{
+  for (uint8_t p = 0; p < OLED_H >> 3; p++)
+  {
+    for (uint8_t x = 0; x < 10; x++)
+      oled_buf[p][x] = 0;
+    oled_buf[p][10] = 0xFF;
+  }
+
+  uint8_t idx = 0;
+  uint8_t p = 0;
+
+  while (p <= OLED_H >> 3)
+  {
+    while (idx < MAX_WINDOWS && !(window_mask & (1 << idx)))
+      idx++;
+    if (idx >= MAX_WINDOWS)
+      return;
+
+    const window_t *win = windows + idx;
+    const uint8_t *icon = win->icon;
+    oled_buf[p][0] = win->flag & WINDOW_FLAG_MINIMIZED ? 0 : win->z_next ? 0x1C : 0x7F;
+    for (uint8_t i = 0; i < 7; i++)
+      oled_buf[p][2 + i] = icon[i];
+    p++;
+    idx++;
+  }
+}
+
+static window_t *Taskbar_Click(uint8_t y)
+{
+  uint8_t window_idx = y / 8 + 1;
+  uint8_t idx = 0;
+  while (idx < MAX_WINDOWS)
+  {
+    if (window_mask & (1 << idx))
+      if (--window_idx == 0)
+        return windows + idx;
+    idx++;
+  }
+  return 0;
+}
+
 void system_task(void)
 {
-  uint32_t last_time = 0;
   uint8_t cursor_count = 0;
   uint8_t last_cursor_pressed = 0;
   while (1) {
@@ -227,10 +279,6 @@ void system_task(void)
         oled_buf[(y >> 3) + 1][x + i] ^=  row >> (8 - (y & 7));
     }
 
-    uint32_t time = SystemClock();
-    OLED_DrawInt(2, 2, 1000000 / (time - last_time));
-    OLED_DrawString(14, 2, 18, "FPS");
-    last_time = time;
     OLED_Refresh();
     OLED_Clear();
 
@@ -243,14 +291,21 @@ void system_task(void)
     if (!cursor_pressed) cursor_type = CURSOR_NULL;
     while (win)
     {
-      if (!cursor_pressed) check_cursor(win);
+      if (!cursor_pressed && cursor_x - screen_x > 10) check_cursor(win);
       WindowRender(win);
       win = win->z_next;
     }
+    Taskbar_Render();
     if (cursor_pressed && !last_cursor_pressed)
-      WindowFocus(cursor_win);
+      if (cursor_x - screen_x <= 10)
+      {
+        window_t *taskbar_win = Taskbar_Click(cursor_y - screen_y);
+        if (taskbar_win)
+          WindowFocus(taskbar_win);
+      }
+      else
+        WindowFocus(cursor_win);
 
-    uint16_t cursor_x_diff = cursor_x, cursor_y_diff = cursor_y;
     if (key_state & (16 | 256) && cursor_count < 2)
     {
       if (key_state & 0b111000000000 && cursor_x < 0xFFFF)
@@ -285,46 +340,43 @@ void system_task(void)
     }
     else cursor_count = 0;
 
-    cursor_x_diff -= cursor_x;
-    cursor_y_diff -= cursor_y;
-
     if (cursor_pressed && cursor_type == CURSOR_MOVE) cursor_type = CURSOR_MOVING;
-    if (cursor_type != CURSOR_NULL && cursor_pressed && (cursor_x_diff != 0 || cursor_y_diff != 0))
+    if (cursor_type != CURSOR_NULL && cursor_pressed)
     switch (cursor_type)
     {
       case CURSOR_MOVING:
-        cursor_win->x -= cursor_x_diff;
-        cursor_win->y -= cursor_y_diff;
+        cursor_win->x = cursor_x - diff_x;
+        cursor_win->y = cursor_y - diff_y;
         break;
       case CURSOR_RESIZE_T:
-        cursor_win->y -= cursor_y_diff;
-        WindowResize(cursor_win, cursor_win->w, cursor_win->h + cursor_y_diff);
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
+        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(diff_y - cursor_y), 8));
         break;
       case CURSOR_RESIZE_B:
-        WindowResize(cursor_win, cursor_win->w, cursor_win->h - cursor_y_diff);
+        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(cursor_y - diff_y), 8));
         break;
       case CURSOR_RESIZE_L:
-        cursor_win->x -= cursor_x_diff;
-        WindowResize(cursor_win, cursor_win->w + cursor_x_diff, cursor_win->h);
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), cursor_win->h);
         break;
       case CURSOR_RESIZE_R:
-        WindowResize(cursor_win, cursor_win->w - cursor_x_diff, cursor_win->h);
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), cursor_win->h);
         break;
       case CURSOR_RESIZE_TL:
-        cursor_win->x -= cursor_x_diff;
-        cursor_win->y -= cursor_y_diff;
-        WindowResize(cursor_win, cursor_win->w + cursor_x_diff, cursor_win->h + cursor_y_diff);
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), MAX((int16_t)(diff_y - cursor_y), 8));
         break;
       case CURSOR_RESIZE_TR:
-        cursor_win->y -= cursor_y_diff;
-        WindowResize(cursor_win, cursor_win->w - cursor_x_diff, cursor_win->h + cursor_y_diff);
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), MAX((int16_t)(diff_y - cursor_y), 8));
         break;
       case CURSOR_RESIZE_BL:
-        cursor_win->x -= cursor_x_diff;
-        WindowResize(cursor_win, cursor_win->w + cursor_x_diff, cursor_win->h - cursor_y_diff);
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), MAX((int16_t)(cursor_y - diff_y), 8));
         break;
       case CURSOR_RESIZE_BR:
-        WindowResize(cursor_win, cursor_win->w - cursor_x_diff, cursor_win->h - cursor_y_diff);
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), MAX((int16_t)(cursor_y - diff_y), 8));
         break;
       default:
         break;
