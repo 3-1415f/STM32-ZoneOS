@@ -10,10 +10,17 @@ window_t windows[MAX_WINDOWS];
 window_t *window_bottom;
 uint32_t window_mask = 0;
 uint16_t screen_x = 0, screen_y = 0;
-uint8_t has_maximized_window = 0;
+window_t *last_maximized_window = 0;
 
+// icon 7x7
 const uint8_t DEFAULT_ICON[] = {
   0x7F, 0x45, 0x45, 0x45, 0x45, 0x45, 0x7F
+};
+
+const uint8_t icons[] = {
+  0x04, 0x08, 0x10, 0x20, 0x10, 0x08, 0x04, 0x00,
+  0x10, 0x08, 0x04, 0x02, 0x04, 0x08, 0x10, 0x00,
+  0x00, 0x22, 0x14, 0x08, 0x14, 0x22, 0x00
 };
 
 window_t *WindowCreate(uint16_t w, uint16_t h, uint8_t window_flag, const char *title, const uint8_t *icon)
@@ -54,19 +61,31 @@ window_t *WindowCreate(uint16_t w, uint16_t h, uint8_t window_flag, const char *
   return win;
 }
 
-void WindowSetFlag(window_t *win, uint8_t flag)
-{
-  win->flag = flag;
-}
-
 void WindowDestroy(window_t *win)
 {
-  window_t *p = window_bottom;
-  while (p && p->z_next != win)
-    p = p->z_next;
-  if (!p)
-    return;
-  p->z_next = win->z_next;
+  if (last_maximized_window == win)
+  {
+    window_t *p = window_bottom;
+    window_t *last = 0;
+    while (p)
+    {
+      p = p->z_next;
+      if (p->flag & WINDOW_FLAG_MAXIMIZED && !(p->flag & WINDOW_FLAG_MINIMIZED))
+        last = p;
+    }
+    last_maximized_window = last;
+  }
+  if (win == window_bottom)
+    window_bottom = win->z_next;
+  else
+  {
+    window_t *p = window_bottom;
+    while (p && p->z_next != win)
+      p = p->z_next;
+    if (!p)
+      return;
+    p->z_next = win->z_next;
+  }
   heap_free(win->buf);
   window_mask &= ~(1 << (win - windows));
 }
@@ -101,7 +120,10 @@ void WindowFocus(window_t *win)
   }
   window_t *p = window_bottom;
   if (window_bottom == win)
+  {
+    if (win->z_next == 0) return;
     window_bottom = window_bottom->z_next;
+  }
   else
   {
     while (p->z_next != win)
@@ -114,9 +136,49 @@ void WindowFocus(window_t *win)
   p->z_next = win;
 }
 
+void WindowMaximize(window_t *win)
+{
+  if (win->flag & WINDOW_FLAG_MAXIMIZED)
+  {
+    win->flag &= ~WINDOW_FLAG_MAXIMIZED;
+    win->x = screen_x + 16;
+    win->y = screen_y + 12;
+    WindowResize(win, 100, 50);
+    if (last_maximized_window == win)
+    {
+      window_t *p = window_bottom;
+      window_t *last = 0;
+      while (p)
+      {
+        p = p->z_next;
+        if (p->flag & WINDOW_FLAG_MAXIMIZED && !(p->flag & WINDOW_FLAG_MINIMIZED))
+          last = p;
+      }
+      last_maximized_window = last;
+    }
+    return;
+  }
+  win->flag |= WINDOW_FLAG_MAXIMIZED;
+  WindowResize(win, OLED_W - 13, OLED_H - 10);
+  WindowFocus(win);
+  last_maximized_window = win;
+}
+
 void WindowMinimize(window_t *win)
 {
   win->flag |= WINDOW_FLAG_MINIMIZED;
+  if (last_maximized_window == win)
+  {
+    window_t *p = window_bottom;
+    window_t *last = 0;
+    while (p)
+    {
+      p = p->z_next;
+      if (p->flag & WINDOW_FLAG_MAXIMIZED && !(p->flag & WINDOW_FLAG_MINIMIZED))
+        last = p;
+    }
+    last_maximized_window = last;
+  }
   if (window_bottom == win)
   {
     window_bottom = 0;
@@ -141,8 +203,17 @@ void WindowRender(window_t *win)
   uint16_t w = win->w;
   uint16_t h = win->h;
 
-  int16_t src_x = win->x - screen_x;
-  int16_t src_y = win->y - screen_y;
+  int16_t src_x, src_y;
+  if (win->flag & WINDOW_FLAG_MAXIMIZED)
+  {
+    src_x = 12;
+    src_y = 9;
+  }
+  else
+  {
+    src_x = win->x - screen_x;
+    src_y = win->y - screen_y;
+  }
 
   if ( w + src_x + MR <= 0 || h + src_y + MB <= 0 || src_x - ML >= OLED_W || src_y - MT >= OLED_H || w == 0 || h == 0)
     return;
@@ -157,7 +228,7 @@ void WindowRender(window_t *win)
     OLED_FillRect(MAX(0, src_x), MAX(0, src_y - MT), MIN(OLED_W, src_x + w), src_y);
   if (src_y > 1)
   {
-    uint8_t y = src_y - 8;
+    int8_t y = src_y - 8;
     for (uint8_t i = MAX(0, -src_x); i < MIN(7, OLED_W - src_x); i++) {
       uint8_t row = win->icon[i];
       if (y >= 0)
@@ -165,8 +236,18 @@ void WindowRender(window_t *win)
       if ((y & 7) > 1 && y <= OLED_H - 7)
         oled_buf[(y >> 3) + 1][src_x + i] ^=  row >> (8 - (y & 7));
     }
+
     if (win->title)
-      OLED_DrawString(src_x + 8, src_y - 8, w - 8, win->title);
+      OLED_DrawString(src_x + 8, src_y - 8, w - 32, win->title);
+
+    int8_t icon_x = src_x + win->w - 23;
+    for (uint8_t i = MAX(0, -icon_x); i < MIN(23, OLED_W - icon_x); i++) {
+      uint8_t row = icons[i];
+      if (y >= 0)
+        oled_buf[y >> 3][icon_x + i] ^=  row << (y & 7);
+      if ((y & 7) > 1 && y <= OLED_H - 7)
+        oled_buf[(y >> 3) + 1][icon_x + i] ^=  row >> (8 - (y & 7));
+    }
   }
 
   if ( w + src_x <= 0 || h + src_y <= 0 || src_x >= OLED_W || src_y >= OLED_H || w == 0 || h == 0)
@@ -235,10 +316,10 @@ void WindowDrawString(window_t *win, int16_t x, int16_t y, int8_t w, const char 
 
 uint8_t WindowRedraw(window_t *win)
 {
-  return (win->x + win->w >= screen_x
+  return win->x + win->w >= screen_x
       && win->y + win->h >= screen_y
       && win->x <= screen_x + OLED_W
       && win->y <= screen_y + OLED_H
-      && !has_maximized_window)
-      || win->flag & WINDOW_FLAG_MAXIMIZED;
+      && last_maximized_window != win
+      && last_maximized_window != 0;
 }

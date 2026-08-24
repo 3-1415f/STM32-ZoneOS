@@ -3,6 +3,9 @@
 uint32_t heap_pool[HEAP_BLOCK_NUM][HEAP_BLOCK_SIZE];
 uint8_t heap_pool_used[HEAP_BLOCK_NUM] = {0x80 | (HEAP_BLOCK_NUM - 1), [HEAP_BLOCK_NUM - 1] = 0x80 | (HEAP_BLOCK_NUM - 1)};
 
+#define WINDOW_MINW 32
+#define WINDOW_MINH 8
+
 void *heap_malloc(uint32_t size)
 {
   if (size == 0)
@@ -180,14 +183,23 @@ const uint8_t cursor_type_map[] = {
 
 void check_cursor(window_t *win)
 {
-  if (win->flag & WINDOW_FLAG_MINIMIZED || win->flag & WINDOW_FLAG_MAXIMIZED) return;
+  if (win->flag & WINDOW_FLAG_MINIMIZED) return;
 
-  int16_t x = cursor_x - win->x;
-  int16_t y = cursor_y - win->y;
+  int16_t x, y;
+  if (win->flag & WINDOW_FLAG_MAXIMIZED)
+  {
+    x = cursor_x - 12;
+    y = cursor_y - 9;
+  }
+  else
+  {
+    x = cursor_x - win->x;
+    y = cursor_y - win->y;
+  }
 
   if (x < -2 || y < -10 || x > win->w + 1 || y > win->h + 1) return;
 
-  if (win->flag & WINDOW_FLAG_RESIZABLE)
+  if (win->flag & WINDOW_FLAG_RESIZABLE && !(win->flag & WINDOW_FLAG_MAXIMIZED))
   {
     if (y >= (int16_t)win->h - 1)
     {
@@ -285,9 +297,9 @@ void system_task(void)
     KeyRead();
 
     last_cursor_pressed = cursor_pressed;
-    cursor_pressed = (key_state & 256) > 0;
+    cursor_pressed = (key_state & 256) || (key_state & 16 && key_state & 64);
 
-    window_t *win = window_bottom;
+    window_t *win = last_maximized_window ? last_maximized_window : window_bottom;
     if (!cursor_pressed) cursor_type = CURSOR_NULL;
     while (win)
     {
@@ -301,15 +313,34 @@ void system_task(void)
       {
         window_t *taskbar_win = Taskbar_Click(cursor_y - screen_y);
         if (taskbar_win)
-        {
           if (!(taskbar_win->flag & WINDOW_FLAG_MINIMIZED) && taskbar_win->z_next == 0)
             WindowMinimize(taskbar_win);
           else
             WindowFocus(taskbar_win);
-        }
       }
       else
+      {
         WindowFocus(cursor_win);
+        if (cursor_type == CURSOR_MOVE && cursor_y - cursor_win->y < -1)
+        {
+          uint16_t x = ((cursor_win->flag & WINDOW_FLAG_MAXIMIZED ? 12 : cursor_win->x) + cursor_win->w - cursor_x) / 8;
+          if (x == 0)
+          {
+            WindowDestroy(cursor_win);
+            cursor_type = CURSOR_NULL;
+          }
+          else if (x == 1)
+          {
+            WindowMaximize(cursor_win);
+            cursor_type = CURSOR_NULL;
+          }
+          else if (x == 2)
+          {
+            WindowMinimize(cursor_win);
+            cursor_type = CURSOR_NULL;
+          }
+        }
+      }
 
     if (key_state & (16 | 256) && cursor_count < 2)
     {
@@ -354,34 +385,34 @@ void system_task(void)
         cursor_win->y = cursor_y - diff_y;
         break;
       case CURSOR_RESIZE_T:
-        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
-        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(diff_y - cursor_y), 8));
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH);
+        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH));
         break;
       case CURSOR_RESIZE_B:
-        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(cursor_y - diff_y), 8));
+        WindowResize(cursor_win, cursor_win->w, MAX((int16_t)(cursor_y - diff_y), WINDOW_MINH));
         break;
       case CURSOR_RESIZE_L:
-        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
-        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), cursor_win->h);
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW), cursor_win->h);
         break;
       case CURSOR_RESIZE_R:
-        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), cursor_win->h);
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), WINDOW_MINW), cursor_win->h);
         break;
       case CURSOR_RESIZE_TL:
-        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
-        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
-        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), MAX((int16_t)(diff_y - cursor_y), 8));
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH);
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW), MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH));
         break;
       case CURSOR_RESIZE_TR:
-        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), 8);
-        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), MAX((int16_t)(diff_y - cursor_y), 8));
+        cursor_win->y += cursor_win->h - MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH);
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), WINDOW_MINW), MAX((int16_t)(diff_y - cursor_y), WINDOW_MINH));
         break;
       case CURSOR_RESIZE_BL:
-        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), 16);
-        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), 16), MAX((int16_t)(cursor_y - diff_y), 8));
+        cursor_win->x += cursor_win->w - MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW);
+        WindowResize(cursor_win, MAX((int16_t)(diff_x - cursor_x), WINDOW_MINW), MAX((int16_t)(cursor_y - diff_y), WINDOW_MINH));
         break;
       case CURSOR_RESIZE_BR:
-        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), 16), MAX((int16_t)(cursor_y - diff_y), 8));
+        WindowResize(cursor_win, MAX((int16_t)(cursor_x - diff_x), WINDOW_MINW), MAX((int16_t)(cursor_y - diff_y), WINDOW_MINH));
         break;
       default:
         break;

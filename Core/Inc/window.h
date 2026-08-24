@@ -34,6 +34,8 @@ void WindowResize(window_t *win, uint16_t w, uint16_t h);
 
 void WindowFocus(window_t *win);
 
+void WindowMaximize(window_t *win);
+
 void WindowMinimize(window_t *win);
 
 void WindowClear(window_t *win);
@@ -51,5 +53,6 @@ extern window_t *window_bottom;
 extern const uint8_t DEFAULT_ICON[];
 extern window_t windows[MAX_WINDOWS];
 extern uint32_t window_mask;
+extern window_t *last_maximized_window;
 
 #endif
